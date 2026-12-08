@@ -2,7 +2,6 @@ package com.rbdip.bookstore.order;
 
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,13 +14,10 @@ public class OrderController {
 
     private final OrderService orderService;
     private final OrderRepository orderRepository;
-    private final OrderItemRepository orderItemRepository;
 
-    public OrderController(
-            OrderService orderService, OrderRepository orderRepository, OrderItemRepository orderItemRepository) {
+    public OrderController(OrderService orderService, OrderRepository orderRepository) {
         this.orderService = orderService;
         this.orderRepository = orderRepository;
-        this.orderItemRepository = orderItemRepository;
     }
 
     @PostMapping("/orders")
@@ -33,18 +29,14 @@ public class OrderController {
 
     @GetMapping("/orders")
     public List<Map<String, Object>> listOrders() {
-        List<Order> orders = orderRepository.findAll();
-        // Один батч-запрос на позиции всех заказов (вместо отдельного на каждый).
-        List<Long> orderIds = orders.stream().map(Order::getId).toList();
-        Map<Long, List<OrderItem>> itemsByOrder = orderItemRepository.findByOrderIdIn(orderIds).stream()
-                .collect(Collectors.groupingBy(OrderItem::getOrderId));
-
-        return orders.stream()
+        // JOIN FETCH: заказы, клиенты и позиции читаются одним SQL-запросом
+        // (нет N+1 по числу заказов, см. OrderRepository#findAllWithItemsAndCustomer).
+        return orderRepository.findAllWithItemsAndCustomer().stream()
                 .map(order -> Map.<String, Object>of(
                         "id", order.getId(),
                         "customerFullName", order.getCustomer().getFullName(),
                         "status", order.getStatus(),
-                        "items", itemsByOrder.getOrDefault(order.getId(), List.of()).stream()
+                        "items", order.getItems().stream()
                                 .map(i -> Map.of("productName", i.getProduct().getName(), "quantity", i.getQuantity()))
                                 .toList()))
                 .toList();
