@@ -5,7 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
 
-    // Намеренно нет @EntityGraph/JOIN FETCH-варианта - используется в цикле
-    // контроллером, что и создаёт N+1 (см. OrderController#listOrders).
-    List<OrderItem> findByOrderId(Long orderId);
+    // Батч-загрузка позиций сразу для всех заказов: один запрос вместо
+    // отдельного на каждый заказ (устраняет N+1 в OrderController#listOrders).
+    List<OrderItem> findByOrderIdIn(List<Long> orderIds);
 }
